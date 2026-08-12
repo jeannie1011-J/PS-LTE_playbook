@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>재난안전통신망(PS-LTE) 재난 대비 기억력 게임</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti for Win Effect -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'sans-serif'],
+                        tech: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            900: '#14532d',
+                        },
+                        radio: {
+                            dark: '#0f172a',
+                            panel: '#1e293b',
+                            screen: '#022c22',
+                            accent: '#10b981',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f291e 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+        }
+
+        /* 3D Flip Card Styles */
+        .perspective {
+            perspective: 1000px;
+        }
+        
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        
+        .backface-hidden {
+            backface-visibility: hidden;
+        }
+        
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* Card Base Setup */
+        .memory-card {
+            cursor: pointer;
+            transition: transform 0.2s active;
+        }
+        .memory-card:active {
+            transform: scale(0.95);
+        }
+        
+        .memory-card-inner {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
+
+        .memory-card.flipped .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        /* Matched State: Glows intensely without shrinking */
+        .memory-card.matched .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+        .memory-card.matched .card-back {
+            border: 3px solid #22c55e;
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.7);
+            animation: matchPulse 0.5s ease-in-out;
+        }
+
+        @keyframes matchPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
+        /* Mismatch Shake Effect */
+        .memory-card.shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Card Pattern Background */
+        .card-pattern {
+            background: linear-gradient(135deg, #1e293b 25%, transparent 25%) -25px 0,
+                        linear-gradient(225deg, #1e293b 25%, transparent 25%) -25px 0,
+                        linear-gradient(315deg, #1e293b 25%, transparent 25%),
+                        linear-gradient(45deg, #1e293b 25%, transparent 25%);
+            background-size: 50px 50px;
+            background-color: #0f172a;
+        }
+
+        /* Radio Screen Blinking Light */
+        .led-blink {
+            animation: ledBlink 1s infinite alternate;
+        }
+        @keyframes ledBlink {
+            from { opacity: 0.3; }
+            to { opacity: 1; box-shadow: 0 0 10px #10b981; }
+        }
+
+        /* Custom Scrollbar for Modal */
+        .modal-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .modal-scroll::-webkit-scrollbar-track {
+            background: #0f172a;
+            border-radius: 4px;
+        }
+        .modal-scroll::-webkit-scrollbar-thumb {
+            background: #22c55e;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-start min-h-screen py-6 px-4">
+
+    <!-- Header & Difficulty Selector -->
+    <div class="w-full max-w-4xl space-y-6">
+        <header class="text-center space-y-3 relative">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 font-bold text-xs md:text-sm tracking-wide">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 led-blink inline-block"></span>
+                재난안전통신망 (PS-LTE) 기관합동 연계 훈련
+            </div>
+            
+            <h1 class="text-3xl md:text-4xl font-black text-white tracking-tight flex items-center justify-center gap-3">
+                <i class="fa-solid fa-walkie-talkie text-emerald-400"></i>
+                재난 대비 <span class="text-emerald-400">상황전파 기억력 게임</span>
+            </h1>
+            
+            <p class="text-slate-400 font-medium text-sm md:text-base max-w-2xl mx-auto">
+                짝을 맞추면 <b class="text-emerald-300">재난안전통신망(PS-LTE) 유관기관 상황전파 대본</b>과 <b class="text-emerald-300">핵심 보고 키워드</b>가 출력됩니다.
+            </p>
+
+            <!-- Sound Toggle Button -->
+            <button onclick="toggleAudio()" id="btnAudioToggle" class="absolute right-0 top-0 p-3 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-xl border border-slate-700 transition flex items-center gap-2 text-sm font-bold shadow-lg">
+                <i id="audioIcon" class="fa-solid fa-volume-high"></i>
+                <span id="audioText" class="hidden md:inline">소리 켜짐</span>
+            </button>
+        </header>
+
+        <!-- Control Panel -->
+        <div class="bg-slate-800/80 backdrop-blur rounded-2xl p-4 shadow-xl border border-slate-700/80 flex flex-col md:flex-row justify-between items-center gap-4">
+            
+            <!-- Difficulty Buttons -->
+            <div class="flex gap-2 w-full md:w-auto justify-center">
+                <button onclick="startGame(1)" id="btn-level-1" class="px-4 py-2 rounded-xl text-sm font-bold transition border border-slate-600 hover:border-emerald-500 hover:text-emerald-400">
+                    초급 <span class="text-xs font-normal opacity-70">(12장)</span>
+                </button>
+                <button onclick="startGame(2)" id="btn-level-2" class="px-4 py-2 rounded-xl text-sm font-bold transition border border-slate-600 hover:border-emerald-500 hover:text-emerald-400">
+                    중급 <span class="text-xs font-normal opacity-70">(16장)</span>
+                </button>
+                <button onclick="startGame(3)" id="btn-level-3" class="px-4 py-2 rounded-xl text-sm font-bold transition border border-slate-600 hover:border-emerald-500 hover:text-emerald-400">
+                    고급 <span class="text-xs font-normal opacity-70">(24장)</span>
+                </button>
+            </div>
+
+            <!-- Stats -->
+            <div class="flex gap-6 text-sm font-bold text-slate-300 bg-slate-900/90 px-6 py-2 rounded-xl border border-slate-700/50">
+                <div class="flex flex-col items-center">
+                    <span class="text-xs text-slate-400">전파 시도</span>
+                    <span id="moveCount" class="text-lg text-emerald-400 font-tech">0</span>
+                </div>
+                <div class="w-px bg-slate-700"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-xs text-slate-400">전파 성공</span>
+                    <span id="matchCount" class="text-lg text-emerald-400 font-tech">0 / 0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Board -->
+        <div id="gameBoard" class="grid gap-3 md:gap-4 w-full mx-auto pb-16">
+            <!-- Dynamic Cards generated by JavaScript -->
+        </div>
+    </div>
+
+    <!-- PS-LTE Radio Situation Broadcast Modal -->
+    <div id="psLteModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 rounded-3xl border-2 border-emerald-500/60 max-w-xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            
+            <!-- Walkie-Talkie Top Bar -->
+            <div class="bg-slate-950 px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 led-blink"></span>
+                    <div>
+                        <span class="text-xs font-tech font-bold text-emerald-400 tracking-wider block">PS-LTE COMMON GROUP</span>
+                        <h3 id="modalGroupTitle" class="text-white font-black text-lg">전국 공통 상황통화그룹 #01</h3>
+                    </div>
+                </div>
+                <span class="text-xs px-2.5 py-1 bg-red-950 border border-red-500/50 text-red-400 font-black rounded-md animate-pulse">
+                    LIVE TRANSMIT
+                </span>
+            </div>
+
+            <!-- Modal Body Content -->
+            <div class="p-6 overflow-y-auto modal-scroll space-y-5 text-slate-200">
+                
+                <!-- Disaster Title Header -->
+                <div class="flex items-center gap-4 bg-slate-800/80 p-4 rounded-2xl border border-slate-700">
+                    <div id="modalDisasterIcon" class="w-14 h-14 rounded-2xl bg-emerald-950 border border-emerald-500/40 text-emerald-400 flex items-center justify-center text-3xl shrink-0">
+                        <i class="fa-solid fa-house-crack"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-emerald-400 uppercase tracking-widest">상황전파 대상 재난</div>
+                        <h2 id="modalDisasterName" class="text-2xl font-black text-white">지진 (Earthquake)</h2>
+                    </div>
+                </div>
+
+                <!-- PS-LTE Situation Transmission Script (무전 대본) -->
+                <div class="space-y-2">
+                    <label class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-microphone-lines"></i>
+                        재난안전통신망(PS-LTE) 무전 음성 전파 대본
+                    </label>
+                    <div class="bg-radio-screen p-4 rounded-2xl border border-emerald-500/30 text-emerald-300 font-mono text-sm md:text-base leading-relaxed relative shadow-inner">
+                        <i class="fa-solid fa-quote-left text-emerald-900/60 text-3xl absolute top-2 left-2"></i>
+                        <p id="modalRadioScript" class="relative z-10 pl-4 font-bold">
+                            "치익- [상황전파] 여의도 인근 규모 5.0 지진 발생! 건물 균열 및 낙하물 위험 증가. 소방은 구조대 긴급 출동, 경찰은 주변 도로 교통 통제, 지자체는 주민 대피령 발령 바랍니다. 이상! 치익-"
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Key Dispatch Factor Cards (유관기관 별 대응 수칙) -->
+                <div class="space-y-2">
+                    <label class="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-sitemap"></i>
+                        유관기관 핵심 전파 키워드 (6대 필수 수칙)
+                    </label>
+                    <div id="modalKeywordsBox" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <!-- Key Agency Badges Generated via JS -->
+                    </div>
+                </div>
+
+                <!-- Action Guidelines -->
+                <div class="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/60 space-y-1.5">
+                    <div class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-cat"></i>
+                        현장 초기 대처 & 안전 수칙
+                    </div>
+                    <p id="modalActionGuide" class="text-slate-300 text-sm font-medium leading-relaxed">
+                        튼튼한 탁자 아래로 들어가 몸을 보호하고, 흔들림이 멈추면 승강기 대신 계단을 이용하여 신속히 공터로 대피하세요.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-slate-950 p-4 border-t border-slate-800">
+                <button onclick="closePsLteModal()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base transition shadow-lg shadow-emerald-900/50 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check"></i> 상황 전파 확인 완료 (다음 번호)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="winModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 rounded-3xl p-8 max-w-md w-full text-center space-y-6 border-2 border-emerald-500 shadow-2xl transform scale-95 transition-transform duration-300">
+            <div class="w-24 h-24 bg-emerald-950 border-2 border-emerald-400 rounded-full flex items-center justify-center mx-auto text-emerald-400 text-5xl shadow-lg shadow-emerald-900/50">
+                <i class="fa-solid fa-tower-cell"></i>
+            </div>
+            <div>
+                <span class="text-xs font-tech text-emerald-400 tracking-widest font-bold">ALL STATIONS CLEAR</span>
+                <h2 class="text-2xl md:text-3xl font-black text-white mt-1">상황전파 훈련 완수!</h2>
+                <p class="text-slate-400 text-sm mt-2 font-medium">모든 재난의 PS-LTE 유관기관 전파 키워드와 대응 대본 숙지를 마쳤습니다.</p>
+            </div>
+            
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex justify-around text-slate-300 font-bold">
+                <div>
+                    <span class="block text-xs text-slate-500 mb-1">총 시도 횟수</span>
+                    <span id="finalMoves" class="text-2xl text-emerald-400 font-tech">0</span>
+                </div>
+            </div>
+
+            <button onclick="startGame(currentLevel)" class="w-full py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-lg transition shadow-lg shadow-emerald-900/50 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i> 다시 훈련하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Web Audio API Sound Generator for Realistic Radio Effects
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Card Flip Click Sound
+            playFlip() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, this.ctx.currentTime + 0.05);
+
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.05);
+            }
+
+            // Mismatch Wobble/Buzz Sound (부드럽고 작게 수정)
+            playMismatch() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                
+                // 귀에 거슬리지 않는 매우 부드러운 저음의 더블 탭 사운드 (톡톡)
+                [0, 0.12].forEach(delay => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(150, now + delay);
+                    osc.frequency.exponentialRampToValueAtTime(50, now + delay + 0.08);
+
+                    // 볼륨을 크게 낮춤 (0.05)
+                    gain.gain.setValueAtTime(0.05, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.08);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + delay);
+                    osc.stop(now + delay + 0.1);
+                });
+            }
+
+            // PS-LTE Radio PTT Transmit Beep + Harmonic Chime (매우 화려하고 영롱하게 수정)
+            playMatchSound() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+
+                // 영롱하게 퍼지는 메이저 9th 화음 (C4, E4, G4, B4, D5)
+                const freqs = [261.63, 329.63, 392.00, 493.88, 587.33];
+                
+                freqs.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    // 부드럽고 화려한 신스 사운드를 위해 sine과 triangle 교차 사용
+                    osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    // 순차적으로 은은하게 퍼지도록 설정
+                    const startTime = now + (idx * 0.04);
+                    gain.gain.setValueAtTime(0, startTime);
+                    gain.gain.linearRampToValueAtTime(0.15, startTime + 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 1.5);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(startTime);
+                    osc.stop(startTime + 1.6);
+                });
+
+                // 마법이 풀리는 듯한 반짝이는 고음 효과 (Glissando) 추가
+                const sparkle = this.ctx.createOscillator();
+                const sparkleGain = this.ctx.createGain();
+                sparkle.type = 'sine';
+                sparkle.frequency.setValueAtTime(1046.50, now); // C6
+                sparkle.frequency.exponentialRampToValueAtTime(2093.00, now + 0.6); // C7 올라감
+                
+                sparkleGain.gain.setValueAtTime(0, now);
+                sparkleGain.gain.linearRampToValueAtTime(0.05, now + 0.2);
+                sparkleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+
+                sparkle.connect(sparkleGain);
+                sparkleGain.connect(this.ctx.destination);
+                sparkle.start(now);
+                sparkle.stop(now + 0.9);
+            }
+
+            // Game Win Fanfare
+            playWinFanfare() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                
+                chord.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + (idx * 0.08));
+
+                    gain.gain.setValueAtTime(0.3, now + (idx * 0.08));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.08) + 0.8);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + (idx * 0.08));
+                    osc.stop(now + (idx * 0.08) + 0.85);
+                });
+            }
+        }
+
+        const sounds = new SoundEngine();
+
+        function toggleAudio() {
+            sounds.muted = !sounds.muted;
+            const icon = document.getElementById('audioIcon');
+            const text = document.getElementById('audioText');
+            if (sounds.muted) {
+                icon.className = 'fa-solid fa-volume-xmark text-slate-500';
+                text.innerText = '음소거됨';
+            } else {
+                icon.className = 'fa-solid fa-volume-high text-emerald-400';
+                text.innerText = '소리 켜짐';
+                sounds.init();
+            }
+        }
+    </script>
+
+    <script>
+        // PS-LTE Inter-Agency Disaster Radio Transmission Database
+        const disasterData = [
+            // 초급 (Level 1)
+            {
+                id: 'eq',
+                word: '지진',
+                icon: 'fa-house-crack',
+                color: 'text-amber-500',
+                group: '지자체_공통_상황통화01',
+                script: '[통합지휘관] 전 유관기관 수신 바람. 현재 OO구 일대 규모 5.0 지진 발생. 소방은 붕괴 건물 내 인명구조 최우선 투입, 경찰은 반경 1km 진입로 전면 통제, 지자체는 인근 주민 대피소 유도 및 임시 의료소 설치 지원 바람. 이상.',
+                agencyKeywords: [
+                    { agency: '소방', duty: '수색 및 긴급구조대 출동' },
+                    { agency: '경찰', duty: '주요 교차로 교통 통제' },
+                    { agency: '지자체', duty: '주민 대피소 개설 및 긴급문자' }
+                ],
+                guide: '튼튼한 탁자 아래로 들어가 몸을 보호하고, 흔들림이 멈추면 엘리베이터 대신 계단으로 대피하세요.'
+            },
+            {
+                id: 'fire',
+                word: '화재',
+                icon: 'fa-fire',
+                color: 'text-red-500',
+                group: '소방_경찰_지자체_합동통화',
+                script: '[소방지휘차] 여기는 소방, 경찰 및 지자체 수신 바람. OO복합상가 대형 화재로 대응 1단계 발령. 경찰은 상가 반경 100m 통제선(폴리스라인) 구축 요망. 지자체는 인근 상인 대피 방송 및 보건소 DMAT 의료 지원조 파견 바람.',
+                agencyKeywords: [
+                    { agency: '소방', duty: '진화 및 인명구조 최우선' },
+                    { agency: '경찰', duty: '화재 현장 진입 차단선' },
+                    { agency: '의료', duty: 'DMAT 응급 의료진 현장 지원' }
+                ],
+                guide: '젖은 수건으로 코와 입을 막고, 낮은 자세로 비상구를 따라 신속히 대피하세요.'
+            },
+            {
+                id: 'typhoon',
+                word: '태풍',
+                icon: 'fa-hurricane',
+                color: 'text-cyan-400',
+                group: '해경_소방_지자체_공통',
+                script: '[재난상황실] 공통그룹 전 기관 수신 바람. 해안가 태풍 경보 발효. 해경은 즉시 항만 통제 및 조업 어선 피항 완료 보고 바람. 소방 및 지자체는 해안도로 침수 대비 배수펌프 즉각 가동 및 간판 탈락 위험지역 주민 사전 통제 실시 요망.',
+                agencyKeywords: [
+                    { agency: '해경', duty: '선박 출항 금지 및 항만 통제' },
+                    { agency: '지자체', duty: '취약지역 주민 사전대피' },
+                    { agency: '소방', duty: '강풍 낙하 위험물 긴급 제거' }
+                ],
+                guide: '창문과 문을 단단히 잠그고, 강풍 시 외출을 자제하며 실내 안전지대에 머무르세요.'
+            },
+            {
+                id: 'flood',
+                word: '홍수/침수',
+                icon: 'fa-water',
+                color: 'text-blue-500',
+                group: '수자원_지자체_경찰_공통',
+                script: '[지자체 재난상황실] 수자원공사, 경찰, 소방 수신 바람. OO하천 수위 심각 단계 도달 범람 우려. 경찰은 즉시 하천변 둔치 주차장 및 지하차도 양방향 전면 통제 바람. 소방은 저지대 침수구역 수중구조대 대기, 수자원공사는 상류 댐 방류량 조절 결과 신속히 보고 바람.',
+                agencyKeywords: [
+                    { agency: '경찰', duty: '지하차도 즉시 진입 통제' },
+                    { agency: '지자체', duty: '하천변 차단막 및 대피방송' },
+                    { agency: '소방', duty: '침수 지역 수중 구조대 대기' }
+                ],
+                guide: '물이 차오르는 지하차도나 하천변에는 절대 접근하지 말고 높은 지대로 이동하세요.'
+            },
+            {
+                id: 'snow',
+                word: '폭설',
+                icon: 'fa-snowflake',
+                color: 'text-sky-300',
+                group: '도로_지자체_경찰_공통',
+                script: '[도로교통센터] 경찰, 소방, 지자체 수신 바람. OO고개 적설량 20cm 돌파, 대형 화물차 고립 발생. 경찰은 해당 구간 진입 차량 우회 조치, 도로공사는 즉각적인 제설차량 집중 투입 요망. 소방은 고립 운전자 구호 물품 지원 준비 바람.',
+                agencyKeywords: [
+                    { agency: '도로공사', duty: '제설제 집중 살포' },
+                    { agency: '경찰', duty: '상습 결빙 구간 우회 조치' },
+                    { agency: '지자체', duty: '고립 구역 구호 물품 지원' }
+                ],
+                guide: '외출 시 대중교통을 이용하고 미끄럼 방지 신발을 착용하세요.'
+            },
+            {
+                id: 'drought',
+                word: '가뭄',
+                icon: 'fa-sun',
+                color: 'text-amber-400',
+                group: '지자체_농어촌공사_소방',
+                script: '[지자체 상수도과] 소방, 농어촌공사 수신 바람. OO지역 식수원 저수율 20% 미만 심각 단계. 소방은 다중이용시설 및 요양병원 비상 급수차량 즉시 배치 지원 요망. 농어촌공사는 농업용수 비상 관정 가동 상태 유지 바람.',
+                agencyKeywords: [
+                    { agency: '소방', duty: '취수 지역 비상 급수 지원' },
+                    { agency: '지자체', duty: '비상 생수 공급 및 안내' },
+                    { agency: '농어촌공사', duty: '농업용수 관정 비상 가동' }
+                ],
+                guide: '평소 양치컵 사용 및 물 절약을 생활화하여 비상 급수에 대비하세요.'
+            },
+
+            // 중급 (Level 2)
+            {
+                id: 'tsunami',
+                word: '쓰나미',
+                icon: 'fa-wave-square',
+                color: 'text-indigo-400',
+                group: '해경_지자체_소방_공통',
+                script: '[해양경찰청] 전 기관 수신 바람. 동해안 규모 7.5 지진에 따른 지진해일 특보 발효. 해경 전 함정 먼바다 피항 조치 완료. 지자체는 해안가 주민 해발 10m 고지대 대피 방송 실시, 경찰 및 소방은 해안 진입로 전면 차단 및 대피로 확보 요망.',
+                agencyKeywords: [
+                    { agency: '해경', duty: '해안가 피서객 긴급 대피' },
+                    { agency: '지자체', duty: '고지대 대피소 위치 안내' },
+                    { agency: '소방', duty: '해안 긴급 구치 구조대 비상' }
+                ],
+                guide: '지진해일 특보 발령 시 즉시 해안가를 벗어나 언덕이나 고지대로 피하세요.'
+            },
+            {
+                id: 'landslide',
+                word: '산사태',
+                icon: 'fa-mountain',
+                color: 'text-emerald-500',
+                group: '산림청_지자체_경찰_소방',
+                script: '[산림청 상황실] 지자체, 소방, 경찰 수신 바람. OO산 토사 유출 우려 구역 산사태 경보 발령. 지자체는 산림 인접 마을 50가구 마을회관 즉시 대피 유도. 경찰은 인근 등산로 전면 진입 통제, 소방은 매몰 위험 구역 수색 장비 투입 대기 요망.',
+                agencyKeywords: [
+                    { agency: '산림청', duty: '산사태 위험 경보 통보' },
+                    { agency: '지자체', duty: '주민 임시 대피소 지정' },
+                    { agency: '소방', duty: '매몰 위험 지역 사전 수색' }
+                ],
+                guide: '산사태 경보 발령 시 산림과 떨어진 높은 안전지대로 대피하세요.'
+            },
+
+            // 고급 (Level 3)
+            {
+                id: 'cpr',
+                word: '심폐소생술',
+                icon: 'fa-heart-pulse',
+                color: 'text-rose-500',
+                group: '소방_응급의료_경찰_공통',
+                script: '[경찰 112상황실] 소방 119 구급대 수신. OO역 광장 심정지 환자 발생, 시민 CPR 시행 중. 경찰 순찰차 선도 하에 구급차 역 광장 진입로 최우선 신호 제어 중. 보건소는 인근 권역응급의료센터 병상 즉시 수배 요망.',
+                agencyKeywords: [
+                    { agency: '소방', duty: 'AED 및 구급차 최우선 출동' },
+                    { agency: '경찰', duty: '이송 경로 신호 통제' },
+                    { agency: '의료', duty: '응급실 병상 사전 확보' }
+                ],
+                guide: '119 신고 후 구급대가 올 때까지 가슴 중앙을 분당 100~120회 강하고 빠르게 압박하세요.'
+            },
+            {
+                id: 'sinkhole',
+                word: '싱크홀',
+                icon: 'fa-road-bridge',
+                color: 'text-slate-400',
+                group: '지자체_경찰_소방_공통',
+                script: '[현장 경찰] 지자체 도로과, 소방 수신 바람. OO대로 3차선 폭 3m 싱크홀 발생. 2차 사고 예방 위해 양방향 전면 통제 중. 지자체는 긴급 복구반 투입 및 우회도로 입간판 설치, 소방은 추가 지반 침하에 따른 차량 추락 대비 현장 대기 요망.',
+                agencyKeywords: [
+                    { agency: '경찰', duty: '주변 도로 진입 전면 차단' },
+                    { agency: '지자체', duty: '지하 매설관 안전점검' },
+                    { agency: '소방', duty: '추가 붕괴 대비 현장 대기' }
+                ],
+                guide: '도로의 균열이나 침하가 관찰되면 즉시 우회하고 119/112에 신고하세요.'
+            },
+            {
+                id: 'dust',
+                word: '미세먼지',
+                icon: 'fa-smog',
+                color: 'text-gray-400',
+                group: '환경부_지자체_교육청_공통',
+                script: '[환경부 재난상황실] 지자체, 교육청 수신. 수도권 미세먼지 비상저감조치 발령. 지자체는 관내 도로 살수차 최대 가동 및 공사장 조업 단축 긴급 점검 실시. 교육청은 일선 학교 야외활동 전면 중단 조치 결과 회신 바람.',
+                agencyKeywords: [
+                    { agency: '지자체', duty: '도로 살수차 가동 및 안내' },
+                    { agency: '교육청', duty: '야외 체육 수업 전면 중단' },
+                    { agency: '보건소', duty: '취약계층 마스크 긴급 배부' }
+                ],
+                guide: '외출 시 KF94 보건용 마스크를 착용하고, 귀가 후 손과 얼굴을 깨끗이 씻으세요.'
+            },
+            {
+                id: 'virus',
+                word: '전염병',
+                icon: 'fa-virus',
+                color: 'text-purple-400',
+                group: '질병청_보건소_지자체_소방',
+                script: '[보건소 역학조사반] 경찰, 소방 수신 바람. OO상가 내 신종 감염병 확진자 동선 확인으로 상가 폐쇄 및 방역 실시 중. 경찰은 폴리스라인 설치 및 외곽 통제 지원, 소방은 확진자 전용 음압구급차 이송 지원 요망.',
+                agencyKeywords: [
+                    { agency: '보건소', duty: '역학조사 및 동선 방역' },
+                    { agency: '소방', duty: '음압 구급차 전담 이송' },
+                    { agency: '지자체', duty: '접촉자 격리 관리' }
+                ],
+                guide: '흐르는 물에 비누로 30초 이상 손을 씻고 기침 예절을 철저히 준수하세요.'
+            }
+        ];
+
+        // Game State Variables
+        let currentLevel = 1;
+        let cards = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let totalPairs = 0;
+        let moves = 0;
+        let lockBoard = false;
+
+        // Initialize Game
+        function startGame(level) {
+            currentLevel = level;
+            moves = 0;
+            matchedPairs = 0;
+            flippedCards = [];
+            lockBoard = false;
+            
+            updateStats();
+            document.getElementById('winModal').classList.add('hidden');
+            closePsLteModal();
+
+            // Update Level Button Styling
+            for(let i=1; i<=3; i++) {
+                const btn = document.getElementById(`btn-level-${i}`);
+                if(i === level) {
+                    btn.className = 'px-4 py-2 rounded-xl text-sm font-bold transition border border-emerald-500 bg-emerald-950/80 text-emerald-400 shadow-lg';
+                } else {
+                    btn.className = 'px-4 py-2 rounded-xl text-sm font-bold transition border border-slate-700 bg-slate-800/50 text-slate-400 hover:border-slate-500 hover:text-slate-200';
+                }
+            }
+
+            // Level Slice
+            let levelData = [];
+            if(level === 1) levelData = disasterData.slice(0, 6);      // 12 cards
+            else if(level === 2) levelData = disasterData.slice(0, 8); // 16 cards
+            else if(level === 3) levelData = disasterData.slice(0, 12); // 24 cards
+
+            totalPairs = levelData.length;
+            document.getElementById('matchCount').innerText = `0 / ${totalPairs}`;
+
+            // Setup Board Grid
+            const board = document.getElementById('gameBoard');
+            board.innerHTML = '';
+            
+            if(level === 1) board.className = 'grid gap-3 md:gap-4 w-full max-w-3xl mx-auto pb-16 grid-cols-3 sm:grid-cols-4';
+            if(level === 2) board.className = 'grid gap-3 md:gap-4 w-full max-w-4xl mx-auto pb-16 grid-cols-4 sm:grid-cols-4';
+            if(level === 3) board.className = 'grid gap-2 md:gap-3 w-full max-w-5xl mx-auto pb-16 grid-cols-4 sm:grid-cols-6';
+
+            // Create paired cards array
+            cards = [...levelData, ...levelData];
+            
+            // Shuffle
+            cards.sort(() => Math.random() - 0.5);
+
+            // Render Cards
+            cards.forEach((cardData, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'memory-card perspective w-full aspect-[3/4]';
+                cardEl.dataset.id = cardData.id;
+
+                cardEl.innerHTML = `
+                    <div class="memory-card-inner relative transform-style-3d">
+                        <!-- Card Front (Covered State) -->
+                        <div class="card-front absolute inset-0 backface-hidden card-pattern rounded-2xl border-2 border-slate-700 flex items-center justify-center shadow-lg">
+                            <i class="fa-solid fa-walkie-talkie text-3xl md:text-4xl text-slate-600/80"></i>
+                        </div>
+                        <!-- Card Back (Revealed Content) -->
+                        <div class="card-back absolute inset-0 backface-hidden rotate-y-180 bg-slate-900 rounded-2xl border-2 border-slate-700 flex flex-col items-center justify-center shadow-xl p-2">
+                            <i class="fa-solid ${cardData.icon} text-3xl md:text-5xl ${cardData.color} mb-2"></i>
+                            <span class="font-black text-white text-sm md:text-base text-center">${cardData.word}</span>
+                        </div>
+                    </div>
+                `;
+
+                cardEl.addEventListener('click', () => flipCard(cardEl, cardData));
+                board.appendChild(cardEl);
+            });
+        }
+
+        // Card Flip Action
+        function flipCard(cardEl, cardData) {
+            if (lockBoard) return;
+            if (cardEl === flippedCards[0]?.el) return;
+            if (cardEl.classList.contains('matched')) return;
+
+            sounds.playFlip();
+            cardEl.classList.add('flipped');
+            flippedCards.push({ el: cardEl, data: cardData });
+
+            if (flippedCards.length === 2) {
+                moves++;
+                updateStats();
+                checkForMatch();
+            }
+        }
+
+        // Check Match
+        function checkForMatch() {
+            let isMatch = flippedCards[0].data.id === flippedCards[1].data.id;
+            if (isMatch) {
+                disableCards();
+            } else {
+                unflipCards();
+            }
+        }
+
+        // Match Success Action
+        function disableCards() {
+            const data = flippedCards[0].data;
+            
+            flippedCards[0].el.classList.add('matched');
+            flippedCards[1].el.classList.add('matched');
+
+            matchedPairs++;
+            updateStats();
+
+            // 화려하게 개선된 매칭 성공 효과음 재생
+            sounds.playMatchSound();
+            openPsLteModal(data);
+
+            flippedCards = [];
+
+            // Check Game Clear Condition
+            if (matchedPairs === totalPairs) {
+                setTimeout(winGame, 1200);
+            }
+        }
+
+        // Mismatch Action
+        function unflipCards() {
+            lockBoard = true;
+            sounds.playMismatch();
+
+            flippedCards[0].el.classList.add('shake');
+            flippedCards[1].el.classList.add('shake');
+
+            setTimeout(() => {
+                flippedCards[0].el.classList.remove('flipped', 'shake');
+                flippedCards[1].el.classList.remove('flipped', 'shake');
+                flippedCards = [];
+                lockBoard = false;
+            }, 900);
+        }
+
+        function updateStats() {
+            document.getElementById('moveCount').innerText = moves;
+            document.getElementById('matchCount').innerText = `${matchedPairs} / ${totalPairs}`;
+        }
+
+        // Open PS-LTE Radio Modal
+        function openPsLteModal(data) {
+            document.getElementById('modalGroupTitle').innerText = data.group;
+            document.getElementById('modalDisasterName').innerText = `${data.word}`;
+            document.getElementById('modalDisasterIcon').innerHTML = `<i class="fa-solid ${data.icon} ${data.color}"></i>`;
+            document.getElementById('modalRadioScript').innerText = data.script;
+            document.getElementById('modalActionGuide').innerText = data.guide;
+
+            // Render Agency Keyword Badges
+            const box = document.getElementById('modalKeywordsBox');
+            box.innerHTML = '';
+            data.agencyKeywords.forEach(item => {
+                const badge = document.createElement('div');
+                badge.className = 'bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col justify-center';
+                badge.innerHTML = `
+                    <span class="text-[10px] font-bold text-emerald-400">[${item.agency}]</span>
+                    <span class="text-slate-200 font-bold text-xs mt-0.5">${item.duty}</span>
+                `;
+                box.appendChild(badge);
+            });
+
+            const modal = document.getElementById('psLteModal');
+            modal.classList.remove('hidden');
+        }
+
+        function closePsLteModal() {
+            document.getElementById('psLteModal').classList.add('hidden');
+        }
+
+        // Win Action
+        function winGame() {
+            sounds.playWinFanfare();
+
+            // Launch Confetti Effect
+            const duration = 3 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) return clearInterval(interval);
+
+                const particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+
+            document.getElementById('finalMoves').innerText = moves;
+            const modal = document.getElementById('winModal');
+            modal.classList.remove('hidden');
+        }
+
+        // Initialize Default Game on Page Load
+        window.onload = () => startGame(1);
+    </script>
+</body>
+</html>
